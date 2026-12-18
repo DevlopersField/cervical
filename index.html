@@ -2556,7 +2556,25 @@ Object.keys(EXERCISES).forEach(function(id){ var i=new Image(); i.src=EXERCISES[
     return a;
   }
 
-  function breathStop(fade){ stopReal(!!fade); }
+  var stepTimers=[];
+  function clearStepLoop(){ stepTimers.forEach(function(t){clearTimeout(t);}); stepTimers=[]; }
+  function breathStop(fade){ clearStepLoop(); stopReal(!!fade); }
+  /* Body Scan / Grounding steps: poore step mein asli saans chalti rahegi
+     (4 sec inhale, 6 sec exhale, repeat) — khamoshi nahi hogi. */
+  function stepSound(secs){
+    clearStepLoop(); if(!soundOn) return;
+    var end=Date.now()+secs*1000;
+    function cycle(){
+      if(!soundOn || Date.now()>=end-1500) return;
+      playReal("inhale",4,0.78,false);
+      stepTimers.push(setTimeout(function(){
+        if(!soundOn || Date.now()>=end-1000) return;
+        playReal("exhale",6,0.82,false);
+        stepTimers.push(setTimeout(cycle,6000));
+      },4000));
+    }
+    cycle();
+  }
   function breathSound(kind,secs,level){ if(!soundOn) return;
     playReal(kind==="in"?"inhale":"exhale",secs,Math.min(1,0.98*(level||1)),false); }
   function softPad(secs){ breathStop(0.2); } /* hold = shaanti, koi tone nahi */
@@ -2566,9 +2584,10 @@ Object.keys(EXERCISES).forEach(function(id){ var i=new Image(); i.src=EXERCISES[
   function omStop(){ stopReal(true); }
   function bell(){}
   function phaseSound(kind,secs){
-    if(kind==="in"){ breathSound("in",secs,cur.om?0.6:1); }
-    else if(kind==="out"){ if(cur.om) omChant(secs); else breathSound("out",secs,1); }
-    else if(kind==="hold"){ softPad(secs); }
+    if(kind==="step"){ stepSound(secs); }
+    else if(kind==="in"){ clearStepLoop(); breathSound("in",secs,cur.om?0.6:1); }
+    else if(kind==="out"){ clearStepLoop(); if(cur.om) omChant(secs); else breathSound("out",secs,1); }
+    else if(kind==="hold"){ clearStepLoop(); softPad(secs); }
   }
   function speak(txt){
     if(!voiceOnS||!("speechSynthesis" in window)) return;
@@ -2650,6 +2669,8 @@ Object.keys(EXERCISES).forEach(function(id){ var i=new Image(); i.src=EXERCISES[
       c.style.transition="none"; c.style.transform=m;
       $("breathStart").textContent="▶ Resume"; return; }
     running=true; paused=false; phaseIdx=0; round=1; totalLeft=cur.mins*60;
+    if(cur.steps && !voiceOnS){ voiceOnS=true;
+      var vb=$("breathVoice"); vb.textContent="🎙️ Voice ON"; vb.setAttribute("aria-pressed","true"); }
     $("breathStart").textContent="⏸ Pause"; $("breathStop").disabled=false;
     if(cur.om) omStart();
     bell(); startPhase();
